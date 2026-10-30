@@ -28,7 +28,8 @@ SCRYPT = {'n': 2 ** 14, 'r': 8, 'p': 1}
 PIN_PATTERN = re.compile(r'[0-9]{4,12}')
 COLOR_PATTERN = re.compile(r'#[0-9A-Fa-f]{6}')
 CATEGORIES_VOICES = ('female', 'male')
-MAX_IDS = 1000
+MAX_IDS = 5000
+MAX_ID_LENGTH = 300
 # Schlüssel, die ein Backup setzen darf (nie PIN, Bonuszeit oder Verbrauch).
 BACKUP_KEYS = ('bg_color', 'daily_limit_minutes', 'category_tabs', 'speak_titles', 'speak_voice',
                'allowed_from', 'allowed_until', 'disabled_apps')
@@ -69,7 +70,7 @@ def valid_pin(pin):
 
 def _ids(value):
     if (not isinstance(value, list) or len(value) > MAX_IDS
-            or any(not isinstance(i, str) or not 0 < len(i) <= 64 or any(ord(c) < 32 for c in i) for i in value)):
+            or any(not isinstance(i, str) or not 0 < len(i) <= MAX_ID_LENGTH or any(ord(c) < 32 for c in i) for i in value)):
         raise GuardError(t('Ungültige App-Liste.'))
     return value
 
@@ -157,6 +158,7 @@ class GuardStore:
     # --- PIN-Prüfung mit Sperrzeit ------------------------------------------------------------------------------------
     def _check_pin(self, doc, pin):
         now = self.clock()
+        doc['locked_until'] = min(doc['locked_until'], now + MAX_LOCK_SECONDS)  # Uhr zurückgestellt: nie länger sperren
         if doc['locked_until'] > now:
             return Denied(GuardError(t('Zu viele Versuche. Bitte später erneut versuchen.'), 'locked',
                                      int(doc['locked_until'] - now) + 1))

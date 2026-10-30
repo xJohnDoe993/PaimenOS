@@ -429,7 +429,8 @@ def restore(device, backup_id, groups, report):
         if 'roms' in groups:
             keys.append('apps')
         if not keys:
-            settings_backup.apply(plan)
+            if plan is not None:
+                settings_backup.apply(plan)
             return
         check_separate(keys)
         check_running(groups)

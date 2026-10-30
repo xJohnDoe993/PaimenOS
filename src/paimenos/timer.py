@@ -20,7 +20,7 @@ def run_timer():
     lock_process = None
     previous = time.monotonic()
     pending = 0.0
-    last_remaining, unavailable = None, 0
+    last_remaining, down_since = None, None
     while True:
         time.sleep(1)
         now = time.monotonic()
@@ -40,11 +40,11 @@ def run_timer():
                 settings = run_op('tick', legacy=lambda: update_settings(tick), seconds=used)
                 pending -= used
             remaining = last_remaining = remaining_seconds(settings)
-            unavailable = 0
+            down_since = None
         except GuardUnavailable:
             # Der Guard startet gerade neu (Update): kurz mit dem letzten Stand weiterarbeiten. Bleibt er aus, sperren.
-            unavailable += 1
-            remaining = last_remaining if unavailable <= 120 and last_remaining is not None else 0
+            down_since = now if down_since is None else down_since
+            remaining = last_remaining if now - down_since <= 120 and last_remaining is not None else 0
         except (OSError, ValueError, KeyError, TypeError):
             # Keep enforcing the lock and retry after a settings repair instead
             # of exhausting systemd's restart limit. Never overwrite bad data.

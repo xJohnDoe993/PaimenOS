@@ -47,39 +47,48 @@ class Tokens:
     def __init__(self, clock=time.monotonic):
         self.clock, self.lock, self.items = clock, threading.Lock(), {}
 
-    def issue(self, scope='full'):
+    def issue(self, scope='full', epoch=0):
         with self.lock:
             now = self.clock()
             self.items = {k: v for k, v in self.items.items() if v['expires'] > now}
             while len(self.items) >= MAX_TOKENS:
                 del self.items[min(self.items, key=lambda k: self.items[k]['expires'])]
             token = secrets.token_hex(24)
-            self.items[token] = {'scope': scope, 'expires': now + (TOKEN_IDLE if scope == 'full' else DELEGATE_TTL)}
+            self.items[token] = {'scope': scope, 'epoch': epoch,
+                                 'expires': now + (TOKEN_IDLE if scope == 'full' else DELEGATE_TTL)}
             return token
 
-    def touch(self, token, op=None):
-        """Gibt den Geltungsbereich zurück (oder None). Volle Token verlängern sich bei jeder Nutzung."""
+    def touch(self, token, epoch=None):
+        """Gibt den Geltungsbereich zurück (oder None). Volle Token verlängern sich bei jeder Nutzung.
+
+        Mit epoch (aktuelle Epoche der PIN im Speicher) gelten nur Token, die zu dieser PIN ausgestellt wurden:
+        `paimenos-reset-pin` beendet so auch Sitzungen im laufenden Dienst.
+        """
         with self.lock:
             entry = self.items.get(token) if isinstance(token, str) else None
             now = self.clock()
-            if entry is None or entry['expires'] <= now:
+            if entry is None or entry['expires'] <= now or (epoch is not None and entry['epoch'] != epoch):
                 self.items.pop(token, None) if isinstance(token, str) else None
                 return None
             if entry['scope'] == 'full':
                 entry['expires'] = now + TOKEN_IDLE
             return entry['scope']
 
-    def allows(self, token, op):
-        scope = self.touch(token)
+    def allows(self, token, op, epoch=None):
+        scope = self.touch(token, epoch)
         return scope == 'full' or (scope == 'backup' and op == 'set_many')
 
     def revoke(self, token):
         with self.lock:
             self.items.pop(token, None)
 
-    def revoke_others(self, keep):
+    def revoke_others(self, keep, epoch=None):
+        """Nach einer PIN-Änderung nur die eigene Sitzung (und laufende Backup-Token) behalten, mit neuer Epoche."""
         with self.lock:
-            self.items = {k: v for k, v in self.items.items() if k == keep}
+            self.items = {k: v for k, v in self.items.items() if k == keep or v['scope'] == 'backup'}
+            if epoch is not None:
+                for entry in self.items.values():
+                    entry['epoch'] = epoch
 
 
 # --- Anfragen --------------------------------------------------------------------------------------------------------
@@ -91,20 +100,21 @@ def dispatch(store, tokens, request):
         raise GuardError(t('Ungültige Anfrage.'))
     if op == 'login':
         result = store.call('verify', args)
-        return {'token': tokens.issue(), 'epoch': result['epoch']}
+        return {'token': tokens.issue(epoch=result['epoch']), 'epoch': result['epoch']}
     if op == 'logout':
         tokens.revoke(token)
         return {}
+    epoch = store.call('epoch', {})['epoch']
     if op == 'whoami':
-        return {'valid': tokens.touch(token) == 'full', 'epoch': store.call('epoch', {})['epoch']}
+        return {'valid': tokens.touch(token, epoch) == 'full', 'epoch': epoch}
     if op == 'delegate':
-        if tokens.touch(token) != 'full':
+        if tokens.touch(token, epoch) != 'full':
             raise GuardError(t('Anmeldung mit der Eltern-PIN erforderlich.'), 'auth')
-        return {'token': tokens.issue('backup')}
-    authenticated = tokens.allows(token, op)
+        return {'token': tokens.issue('backup', epoch)}
+    authenticated = tokens.allows(token, op, epoch)
     result = store.call(op, args, authenticated)
     if op == 'save_preferences' and args.get('new_pin') is not None:
-        tokens.revoke_others(token)
+        tokens.revoke_others(token, result['epoch'])
     return result
 
 

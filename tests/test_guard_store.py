@@ -55,6 +55,24 @@ class StoreTests(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(gs.GuardError):
                 self.call('tick', seconds=value)
 
+    def test_lock_never_outlasts_the_maximum_after_the_clock_moves_back(self):
+        self.now[0] = 10 ** 9  # Uhr stand weit vor
+        for _ in range(gs.FREE_ATTEMPTS):
+            with self.assertRaises(gs.GuardError):
+                self.call('verify', pin='000000')
+        self.now[0] = 1000.0  # und wurde zurückgestellt
+        with self.assertRaises(gs.GuardError) as caught:
+            self.call('verify', pin='482913')
+        self.assertEqual(caught.exception.code, 'locked')
+        self.assertLessEqual(caught.exception.wait, gs.MAX_LOCK_SECONDS + 1)
+        self.now[0] += gs.MAX_LOCK_SECONDS + 1
+        self.assertEqual(self.call('verify', pin='482913')['epoch'], 1)
+
+    def test_app_id_limits_fit_long_flatpak_tiles(self):
+        ids = ['fp-' + 'a' * 255] + ['app%d' % i for i in range(1500)]
+        self.call('apps_active', True, ids=ids, active=False)
+        self.assertEqual(len(self.call('public')['disabled_apps']), len(ids))
+
     def test_wrong_pins_lock_globally_and_survive_a_restart(self):
         for _ in range(4):
             with self.assertRaises(gs.GuardError) as caught:
@@ -139,7 +157,7 @@ class StoreTests(unittest.TestCase):
         self.call('apps_active', authenticated=True, ids=['b'], active=True)
         self.assertEqual(self.call('public')['disabled_apps'], [])
         with self.assertRaises(gs.GuardError):
-            self.call('apps_active', authenticated=True, ids=['x'] * 1001, active=False)
+            self.call('apps_active', authenticated=True, ids=['x'] * (gs.MAX_IDS + 1), active=False)
 
     def test_root_tools_can_change_settings_directly(self):
         result = self.store.apply(lambda data: data.update(disabled_apps=['z']))

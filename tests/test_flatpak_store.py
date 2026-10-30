@@ -246,6 +246,18 @@ class MenuHelperTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 menu.add('kaputt', 'x')
 
+    def test_remove_under_the_guard_does_not_touch_the_settings(self):
+        from paimenos import cli_flatpak_menu as menu
+        from paimenos import parent
+        with tempfile.TemporaryDirectory() as folder:
+            apps = Path(folder) / 'apps.json'
+            apps.write_text(json.dumps([{'id': 'fp-org-a-one', 'title': 'Eins', 'type': 'native', 'flatpak_id': 'org.a.One'}]))
+            with patch.object(parent, 'APPS_FILE', str(apps)), patch.object(menu, 'guard_installed', return_value=True), \
+                    patch.object(parent, 'update_settings', side_effect=PermissionError) as settings:
+                self.assertTrue(menu.remove('org.a.One'))
+                settings.assert_not_called()
+            self.assertEqual(json.loads(apps.read_text()), [])
+
 
 @unittest.skipUnless(importlib.util.find_spec('flask'), 'Flask required')
 class WebTests(unittest.TestCase):

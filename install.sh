@@ -41,7 +41,7 @@ installation_failed() {
 }
 trap 'installation_failed "${BASH_SOURCE[0]}" "$LINENO"' ERR
 # A custom PIN is required before making changes to the system.
-if [[ "$RESUME" == 1 && -f /home/kids/.config/paimenos/settings.json ]]; then
+if [[ "$RESUME" == 1 && ( -f /var/lib/paimenos/guard.enabled || -f /home/kids/.config/paimenos/settings.json ) ]]; then
     PAIMENOS_PARENT_PIN=""
     echo "$(paimenos_text 'Vorhandene Eltern-Einstellungen und PIN werden beibehalten.')"
 else

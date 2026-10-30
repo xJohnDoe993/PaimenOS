@@ -68,6 +68,24 @@ class DispatchTests(Base):
         self.assertTrue(self.ask('whoami', first)['result']['valid'])
         self.assertFalse(self.ask('whoami', second)['result']['valid'])
 
+    def test_pin_reset_in_the_store_ends_running_sessions(self):
+        token = self.ask('login', pin='482913')['result']['token']
+        delegated = self.ask('delegate', token)['result']['token']
+        self.assertTrue(self.ask('whoami', token)['result']['valid'])
+        self.store.reset_pin('7777')  # paimenos-reset-pin läuft in einem anderen Prozess
+        self.assertFalse(self.ask('whoami', token)['result']['valid'])
+        self.assertEqual(self.ask('set_limit', token, minutes=9)['code'], 'auth')
+        self.assertEqual(self.ask('set_many', delegated, patch={'daily_limit_minutes': 5})['code'], 'auth')
+        fresh = self.ask('login', pin='7777')['result']['token']
+        self.assertTrue(self.ask('whoami', fresh)['result']['valid'])
+
+    def test_pin_change_keeps_running_backup_delegates(self):
+        first = self.ask('login', pin='482913')['result']['token']
+        delegated = self.ask('delegate', first)['result']['token']
+        self.ask('save_preferences', first, bg_color='#123456', new_pin='7777')
+        result = self.ask('set_many', delegated, patch={'daily_limit_minutes': 5})
+        self.assertTrue(result['ok'])
+
     def test_delegated_token_is_limited_to_settings_restore(self):
         full = self.ask('login', pin='482913')['result']['token']
         delegated = self.ask('delegate', full)['result']['token']
