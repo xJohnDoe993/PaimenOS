@@ -19,7 +19,7 @@ NoNewPrivileges=true
 ProtectSystem=strict
 # Nur für die einmalige Übernahme und das späte Entfernen der alten PIN-Datei von kids.
 ProtectHome=false
-ReadWritePaths=/var/lib/paimenos /home/kids/.config/paimenos
+ReadWritePaths=/var/lib/paimenos -/home/kids/.config/paimenos
 InaccessiblePaths=-/home/kids/.local -/home/kids/.mozilla
 PrivateTmp=true
 ProtectKernelTunables=true

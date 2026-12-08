@@ -104,7 +104,8 @@ def dispatch(store, tokens, request):
     if op == 'logout':
         tokens.revoke(token)
         return {}
-    epoch = store.call('epoch', {})['epoch']
+    # Die Epoche zählt nur für Token; Abfragen von Timer und Menü sparen sich so den zweiten Dateizugriff.
+    epoch = store.call('epoch', {})['epoch'] if token or op == 'whoami' else None
     if op == 'whoami':
         return {'valid': tokens.touch(token, epoch) == 'full', 'epoch': epoch}
     if op == 'delegate':

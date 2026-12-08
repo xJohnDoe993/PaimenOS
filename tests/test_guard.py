@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
-from paimenos import guard, guard_client, guard_store as gs, state
+from paimenos import guard, guard_client, guard_store as gs, state, timer
 
 
 class Base(unittest.TestCase):
@@ -246,6 +246,44 @@ class FacadeTests(Base):
                 patch.object(state.os, 'geteuid', return_value=1000):
             with self.assertRaises(guard_client.GuardUnavailable):
                 state.read_settings()  # nicht auf die Kinder-Datei ausweichen
+
+
+class TimerOutageTests(unittest.TestCase):
+    """Timer bei nicht erreichbarem Guard (Neustart während eines Updates)."""
+    class Stop(Exception):
+        pass
+
+    def locks(self, readings):
+        """readings: je Sekunde ein Einstellungs-Dict oder None (Guard weg). Liefert die Sekunden mit Sperrstart."""
+        clock, started = [0], []
+
+        def sleep(_):
+            if clock[0] == len(readings):
+                raise self.Stop
+            clock[0] += 1
+
+        def read():
+            value = readings[clock[0] - 1]
+            if value is None:
+                raise guard_client.GuardUnavailable('weg')
+            return value
+
+        with patch.object(timer.time, 'sleep', sleep), patch.object(timer.time, 'monotonic', lambda: clock[0]), \
+                patch.object(timer, 'read_settings', read), patch.object(timer, 'app_active', return_value=False), \
+                patch.object(timer, 'protected_view_active', return_value=False), \
+                patch.object(timer.subprocess, 'Popen', side_effect=lambda *a, **k: started.append(clock[0])):
+            with self.assertRaises(self.Stop):
+                timer.run_timer()
+        return started[:1]
+
+    def test_short_outage_keeps_last_state_also_without_daily_limit(self):
+        for limit in (0, 60):
+            settings = dict(state.DEFAULTS, daily_limit_minutes=limit, today_used_seconds=0, bonus_minutes=0)
+            self.assertEqual(self.locks([settings] + [None] * 100), [], limit)
+            self.assertEqual(self.locks([settings] + [None] * 130), [123], limit)
+
+    def test_without_any_reading_the_timer_locks_at_once(self):
+        self.assertEqual(self.locks([None] * 3), [1])
 
 
 if __name__ == '__main__':

@@ -905,7 +905,6 @@ class PaimenOSMenu(QWidget):
         if config_changed or current_online != self.last_online_state or current_media != self.last_media_state:
             self.reload_apps()
 
-        settings = load_json(SETTINGS_FILE)
         limit_min = settings.get("daily_limit_minutes", 0)
         bonus_min = settings.get("bonus_minutes", 0)
         total_limit_min = limit_min + bonus_min
