@@ -60,6 +60,10 @@ if [[ {'true' if apt_fails_once else 'false'} == true && ! -e '{base}/apt-tried'
 fi
 ''')
             apt.chmod(0o755)
+            # Ohne Attrappe wartet ein echtes nm-online (Rechner ohne Verbindung) bis zu 20 Sekunden.
+            online = base / 'bin/nm-online'
+            online.write_text('#!/bin/bash\n')
+            online.chmod(0o755)
             installer = base / 'install.sh'
             installer.write_text(f'''#!/bin/bash
 printf '%s\\n' "args:$* reboot:$PAIMENOS_REBOOT" >> '{calls}'
