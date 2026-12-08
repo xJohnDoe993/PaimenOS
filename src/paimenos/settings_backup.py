@@ -8,7 +8,7 @@ from paimenos.i18n import t
 import json
 import re
 
-from paimenos import parent, state
+from paimenos import guard_store, parent, state
 
 FORMAT = 'paimenos-settings-1'
 LIMIT = 1024 * 1024
@@ -68,7 +68,7 @@ def parse(raw):
     except ValueError:
         raise bad from None
     disabled = saved.get('disabled_apps')
-    if not isinstance(disabled, list) or len(disabled) > 1000 or any(not _text(i, 64) for i in disabled):
+    if not isinstance(disabled, list) or len(disabled) > guard_store.MAX_IDS or any(not _text(i, guard_store.MAX_ID_LENGTH) for i in disabled):
         raise bad
     clean, seen = [], set()
     for item in webapps:
@@ -113,5 +113,5 @@ def apply(plan):
     parent.atomic_json(parent.APPS_FILE, items)
     known = {item.get('id') for item in items}
     patch = dict(plan['settings'], disabled_apps=[i for i in plan['disabled'] if i in known and i != 'poweroff'])
-    state.update_settings(patch)
+    state.run_op('set_many', legacy=lambda: state.update_settings(patch), patch=patch)
     return restored, skipped

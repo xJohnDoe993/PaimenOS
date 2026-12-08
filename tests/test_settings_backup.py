@@ -145,6 +145,17 @@ class UsbRoundTripTests(Base):
         self.assertEqual(saved['daily_limit_minutes'], 90)
         self.assertEqual(saved['pin'], '999999')
 
+    def test_restoring_an_unselected_empty_group_does_nothing(self):
+        name = b.create('usb', ['settings'], lambda *a: None)
+        folder = self.usb / 'PaimenOS-Backups' / name
+        manifest = json.loads((folder / 'manifest.json').read_text())
+        manifest['groups'].append('app-minetest')  # Gruppe ohne Dateien im Backup
+        (folder / 'manifest.json').write_text(json.dumps(manifest))
+        before = self.settings.read_text()
+        with patch.object(b, 'checked_manifest', return_value=manifest):
+            b.restore('usb', name, ['app-minetest'], lambda *a: None)
+        self.assertEqual(self.settings.read_text(), before)
+
     def test_tampered_settings_change_nothing(self):
         name = b.create('usb', ['settings'], lambda *a: None)
         folder = self.usb / 'PaimenOS-Backups' / name

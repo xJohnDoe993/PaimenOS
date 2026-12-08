@@ -4,7 +4,28 @@ set -euo pipefail
 [[ -f /etc/paimenos-integration-vm ]] || { echo 'Disposable test VM required.' >&2; exit 1; }
 export DEBIAN_FRONTEND=noninteractive
 phase=$1
-trap 'code=$?; echo "Guest test failed ($phase), line $LINENO" >&2; ip -br address; ip route; journalctl -b --no-pager -n 80 -u paimenos-test-ap -u paimenos-wifi-migration -u NetworkManager -u paimenos-packages -u paimenos-parent-web; exit "$code"' ERR
+dns_diagnostics() {
+    echo '=== DNS failure diagnostics ==='
+    ls -l /etc/resolv.conf
+    cat /etc/resolv.conf
+    cat /etc/nsswitch.conf
+    resolvectl status || true
+    cat /etc/systemd/resolved.conf.d/paimenos-install-dns.conf 2>/dev/null || true
+    cat /var/lib/paimenos/install-dns.json 2>/dev/null || true
+    echo '=== DNS state changes during installation ==='
+    cat /root/dns-watch.log 2>/dev/null || true
+    journalctl -b --no-pager -u systemd-resolved -u systemd-networkd -n 100 || true
+    echo '=== Fresh lookup ==='
+    getent ahostsv4 deb.debian.org || true
+    resolvectl query -4 deb.debian.org || true
+}
+trap 'code=$?; echo "Guest test failed ($phase), line $LINENO" >&2; dns_diagnostics; ip -br address; ip route; journalctl -b --no-pager -n 80 -u paimenos-test-ap -u paimenos-wifi-migration -u NetworkManager -u paimenos-packages -u paimenos-parent-web -u paimenos-guard; exit "$code"' ERR
+# Eine &&-Kette, damit ein Fehlschlag den ERR-Trap an der Aufrufstelle auslöst.
+guard_ready() {
+    systemctl is-active --quiet paimenos-guard.service &&
+    [[ -f /var/lib/paimenos/guard.enabled && ! -e /home/kids/.config/paimenos/settings.json ]] &&
+    runuser -u kids -- python3 -I -B -c 'import sys; sys.path.insert(0, "/usr/local/lib/paimenos/current/app"); from paimenos import guard_client; guard_client.login("4815")'
+}
 wifi_only() {
     ip route del default dev ens3 || true
     ip -6 route del default dev ens3 || true
@@ -56,6 +77,18 @@ CONF
     printf 'nameserver 192.168.42.1\n' > /etc/resolv.conf
     ip route get 1.1.1.1 | grep -q 'dev wlan0'
     getent ahostsv4 deb.debian.org
+    (
+        previous=''
+        while true; do
+            current=$(ls -l /etc/resolv.conf; cat /etc/resolv.conf; resolvectl dns 2>/dev/null || true)
+            if [[ "$current" != "$previous" ]]; then
+                date -Ins
+                printf '%s\n' "$current"
+                previous=$current
+            fi
+            sleep 2
+        done
+    ) >/root/dns-watch.log 2>&1 &
     cp /etc/network/interfaces /root/interfaces.before
     # Interrupted installation, then the same standard --resume path.
     cp -a /source /root/PaimenOS
@@ -70,17 +103,18 @@ CONF
     [[ ! -f /etc/paimenos-laptop.installed ]]
     cmp /root/interfaces.before /etc/network/interfaces
     ip route get 1.1.1.1 | grep -q 'dev wlan0'
-    cp /home/kids/.config/paimenos/settings.json /root/settings.before
+    cp /var/lib/paimenos/guard/state.json /root/guard.before
     cp /source/installer/99-finish.sh installer/99-finish.sh
     PAIMENOS_HARDWARE_PROFILE=low PAIMENOS_APPS=13 PAIMENOS_APP_SOURCE=debian PAIMENOS_EMULATORS=none PAIMENOS_ENABLE_TLP=0 PAIMENOS_ENABLE_ZRAM=0 PAIMENOS_ENABLE_AUTO_UPDATES=0 PAIMENOS_ENABLE_APP_UPDATES=0 bash install.sh --resume
     [[ -f /etc/paimenos-laptop.installed ]]
-    cmp /root/settings.before /home/kids/.config/paimenos/settings.json
+    cmp /root/guard.before /var/lib/paimenos/guard/state.json
     cmp /root/interfaces.before /etc/network/interfaces
     [[ -f /var/lib/paimenos/wifi-migration/pending.json ]]
     ip route get 1.1.1.1 | grep -q 'dev wlan0'
     getent ahostsv4 deb.debian.org
     apt-get update
     curl --fail --retry 60 --retry-delay 2 --retry-connrefused --max-time 10 http://127.0.0.1/login >/dev/null
+    guard_ready
 elif [[ "$phase" == reboot ]]; then
     # Test the actual boot ordering, not a manual invoke of the migration.
     [[ -f /var/lib/paimenos/wifi-migration/completed.json ]]
@@ -101,6 +135,7 @@ elif [[ "$phase" == reboot ]]; then
     getent ahostsv4 deb.debian.org
     apt-get update
     curl --fail --retry 60 --retry-delay 2 --retry-connrefused --max-time 10 http://127.0.0.1/login >/dev/null
+    guard_ready
     systemctl is-active --quiet paimenos-wifi.service
     echo 'PASS: fresh installation, interrupted/resumed setup and reboot Wi-Fi autoconnect'
 else exit 2; fi

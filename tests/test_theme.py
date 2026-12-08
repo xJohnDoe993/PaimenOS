@@ -1,4 +1,5 @@
 """Shared kids-design colours and their use in the Firefox webapp bar and the overlays."""
+import importlib.util
 import os
 from pathlib import Path
 import sys
@@ -79,6 +80,7 @@ class OverlayDesignTests(unittest.TestCase):
             overlay.load_accent()
         self.assertEqual(overlay.accent.name(), theme.DEFAULT_COLOR.lower())
 
+    @unittest.skipUnless(importlib.util.find_spec('Xlib'), 'python-xlib fehlt')
     def test_menu_button_corners_show_the_bar_gradient_not_black(self):
         import os
         from paimenos import close_overlay

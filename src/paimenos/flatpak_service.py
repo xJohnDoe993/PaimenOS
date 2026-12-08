@@ -4,6 +4,7 @@ Wird vom Steuer-Socket des Emulator-Dienstes aufgerufen (nur root und kids). Der
 geprüfte App-ID; Befehle und Pfade bestimmt dieser Dienst. Ein Auftrag läuft nach dem anderen im Hintergrund.
 """
 from paimenos.i18n import t
+from paimenos import state
 from paimenos.flatpak_store import MANAGED_FILE, managed_ids, tile_id, valid_app_id
 from contextlib import nullcontext
 import copy
@@ -134,6 +135,15 @@ class FlatpakJobs:
             except (OSError, UnicodeDecodeError):
                 continue
 
+    def _unblock(self, app_id):
+        """Kachel aus der Sperrliste nehmen. Unter dem Guard darf das nur root, nicht der Menü-Helfer als kids."""
+        if not state.guard_installed():
+            return
+        try:
+            state.run_op('apps_active', ids=[tile_id(app_id)], active=True)
+        except (OSError, ValueError) as exc:  # die App ist bereits entfernt: kein Fehlschlag
+            print(t('Sperrliste nicht aufgeräumt: ') + str(exc), flush=True)
+
     def _write_managed(self, ids):
         self.managed_file.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile(mode='w', dir=self.managed_file.parent, delete=False) as stream:
@@ -197,6 +207,7 @@ class FlatpakJobs:
         self._run([FLATPAK, 'uninstall', '--system', '--unused', '--noninteractive', '-y'])
         self._remove_launchers(app_id)
         self._write_managed([i for i in managed_ids(self.managed_file) if i != app_id])
+        self._unblock(app_id)
         if delete_data:
             self.report(t('Die Daten der App werden gelöscht …'), 85)
             base = (self.kids_home / '.var/app').resolve()

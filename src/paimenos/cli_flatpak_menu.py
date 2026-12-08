@@ -6,6 +6,7 @@ Läuft als Benutzer kids (nie als root) und wird vom Installationsdienst aufgeru
 """
 from paimenos.i18n import t
 from paimenos import parent
+from paimenos.state import guard_installed
 from paimenos.flatpak_store import tile_id, valid_app_id
 import os
 import shutil
@@ -63,7 +64,8 @@ def remove(app_id):
         rest = [a for a in items if a.get('flatpak_id') != app_id]
         parent.atomic_json(parent.APPS_FILE, rest)
         ids = {a['id'] for a in gone if a.get('id')}
-        parent.update_settings(lambda st: st.update(disabled_apps=[i for i in st['disabled_apps'] if i not in ids]))
+        if not guard_installed():  # unter dem Guard darf kids die Sperrliste nicht ändern
+            parent.update_settings(lambda st: st.update(disabled_apps=[i for i in st['disabled_apps'] if i not in ids]))
         for item in gone:
             icon = item.get('icon_file')
             if icon and not any(a.get('icon_file') == icon for a in rest):

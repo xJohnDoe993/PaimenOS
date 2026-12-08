@@ -1,9 +1,11 @@
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from paimenos import emulators
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
+from paimenos import emulators, hardware_profile
 from paimenos.emulator_catalog import CATALOG
 
 
@@ -15,7 +17,7 @@ class VideoProfileTests(unittest.TestCase):
                 game = root / 'roms/rom-test/game.rom'
                 game.parent.mkdir(parents=True)
                 game.write_bytes(b'fixture')
-                with patch.object(emulators, 'ROOT', root), patch.object(emulators, 'core_path', return_value='/cores/test_libretro.so'), patch.object(emulators, 'ready', return_value=True), patch.object(emulators, 'ps1_preflight', return_value=('eu', [])), patch.object(emulators.controllers, 'effective_autoconfig', return_value=root), patch('paimenos.emulator_session.run_session', return_value=0):
+                with patch.object(emulators, 'ROOT', root), patch.object(hardware_profile, 'current', return_value='low'), patch.object(emulators, 'core_path', return_value='/cores/test_libretro.so'), patch.object(emulators, 'ready', return_value=True), patch.object(emulators, 'ps1_preflight', return_value=('eu', [])), patch.object(emulators.controllers, 'effective_autoconfig', return_value=root), patch('paimenos.emulator_session.run_session', return_value=0):
                     emulators.launch(system, str(game))
                 lines = (root / ('retroarch-paimenos-' + system + '.cfg')).read_text().splitlines()
                 keys = [line.split(' = ', 1)[0] for line in lines]

@@ -113,7 +113,6 @@ cmd_start() {
     running && { echo "VM läuft bereits."; return; }
     [ -e "$disk" ] || { echo "Keine VM. Zuerst: tools/vm.sh create" >&2; exit 1; }
     local graphics=(-display "$display" -device virtio-vga)
-    [ "$display" = none ] && graphics=(-display none -vga none)
     # Audio über PipeWire, damit sich die Sprachausgabe des Menüs anhören lässt.
     qemu-system-x86_64 -name paimenos-vm -machine q35,accel=kvm -cpu host -smp "$cpus" -m "$ram" \
         -drive file="$disk",if=virtio,format=qcow2 \
