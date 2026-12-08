@@ -1,0 +1,47 @@
+name: Tests
+
+# Die volle Suite bei jedem PR, ohne Pfadfilter. Die übrigen PR-Workflows prüfen nur bestimmte Dateien.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: paimenos-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        release: [bookworm, trixie]
+    steps:
+      - name: Quellcode laden
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Prüfung und Tests in Debian
+        env:
+          DEBIAN_RELEASE: ${{ matrix.release }}
+        run: |
+          docker run --rm --mount type=bind,src="$GITHUB_WORKSPACE",dst=/source,readonly \
+            "debian:$DEBIAN_RELEASE" bash -Eeuo pipefail -c '
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update
+              apt-get install -y --no-install-recommends python3 python3-flask python3-pyqt5 python3-pyqt5.qtmultimedia qttranslations5-l10n libqt5multimedia5-plugins python3-xlib libegl1 libopengl0 ffmpeg git ca-certificates
+              # Als normaler Benutzer: root würde Rechtefehler in den Tests verdecken.
+              useradd -m tester
+              cp -a /source /home/tester/repo
+              chown -R tester: /home/tester/repo
+              cd /home/tester/repo
+              runuser -u tester -- env HOME=/home/tester QT_QPA_PLATFORM=offscreen python3 -B tools/check.py
+              runuser -u tester -- python3 -B tools/build-manifest.py
+              runuser -u tester -- git diff --exit-code -- manifest.json
+            '
