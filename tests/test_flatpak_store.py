@@ -186,6 +186,19 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual((self.base / 'managed.list').read_text(), 'org.b.Two\n')
         self.assertTrue(data.exists())  # Daten bleiben standardmäßig erhalten
 
+    def test_remove_takes_the_tile_off_the_block_list_under_the_guard(self):
+        (self.base / 'managed.list').write_text('org.a.One\n')
+        with patch.object(service.state, 'guard_installed', return_value=True), \
+                patch.object(service.state, 'run_op') as run_op:
+            self.assertEqual(self.jobs.start('remove', 'org.a.One')['state'], 'done')
+        run_op.assert_called_once_with('apps_active', ids=['fp-org-a-one'], active=True)
+
+    def test_remove_succeeds_even_if_the_block_list_cannot_be_cleaned(self):
+        (self.base / 'managed.list').write_text('org.a.One\n')
+        with patch.object(service.state, 'guard_installed', return_value=True), \
+                patch.object(service.state, 'run_op', side_effect=OSError('weg')), patch('builtins.print'):
+            self.assertEqual(self.jobs.start('remove', 'org.a.One')['state'], 'done')
+
     def test_remove_can_delete_the_app_data(self):
         (self.base / 'managed.list').write_text('org.a.One\n')
         data = self.base / 'home/.var/app/org.a.One'

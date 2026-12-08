@@ -27,7 +27,7 @@
   " (Zustand {value0}, Grund {value1})": " (state {value0}, reason {value1})",
   " 13) Überspringen / Keine": " 13) Skip / None",
   " Funktionen zugeordnet": " functions mapped",
-  " INSTALLATION ERFOLGREICH ABGESCHLOSSEN (0.60.0)": " INSTALLATION COMPLETED SUCCESSFULLY",
+  " INSTALLATION ERFOLGREICH ABGESCHLOSSEN": " INSTALLATION COMPLETED SUCCESSFULLY",
   " NATIVE APP- & SPIELE-AUSWAHL": " NATIVE APP & GAME SELECTION",
   " Prozent": " percent",
   " WLAN-Menü und automatische Wiederverbindung nach dem Neustart prüfen.": " Check the Wi-Fi menu and automatic reconnection after restarting.",
@@ -1601,5 +1601,6 @@
   "Eltern-PIN gesetzt. Angemeldete Web-Sitzungen sind beendet.": "Parent PIN set. Signed-in web sessions have ended.",
   "Einstellungsdatei für die ältere Version geschrieben. Danach das Zurückrollen ausführen.": "Settings file for the older version written. Now run the rollback.",
   "Guard-Übernahme fehlgeschlagen: ": "Guard import failed: ",
-  "Guard-Wartung fehlgeschlagen: ": "Guard maintenance failed: "
+  "Guard-Wartung fehlgeschlagen: ": "Guard maintenance failed: ",
+  "Sperrliste nicht aufgeräumt: ": "Block list not cleaned up: "
 }

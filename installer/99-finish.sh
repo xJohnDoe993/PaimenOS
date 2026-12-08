@@ -21,7 +21,7 @@ date > "${MARKER_FILE}"
 
 echo
 echo "============================================================"
-echo "$(paimenos_text ' INSTALLATION ERFOLGREICH ABGESCHLOSSEN (0.60.0)')"
+echo "$(paimenos_text ' INSTALLATION ERFOLGREICH ABGESCHLOSSEN') ($(< "${REPO_DIR}/VERSION"))"
 echo "============================================================"
 if [[ "${PAIMENOS_WIFI_PENDING:-false}" == true ]]; then
     echo "$(paimenos_text ' WLAN-PROFIL VORBEREITET: NetworkManager übernimmt beim regulären Neustart.')"

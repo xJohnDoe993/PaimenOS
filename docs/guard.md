@@ -81,7 +81,3 @@ Der Guard schützt die **Einstellungen**. Er verhindert nicht, dass ein Kind mit
 Wirksam wären dafür ein Wächter als root, der den Zeitverbrauch selbst zählt und bei fehlendem Timer eingreift, sowie ein
 eingeschränkter Start von Programmen. Das ist bewusst nicht Teil dieses Schritts. Bis dahin bleibt der beste Schutz, Kindern
 kein Terminal und keinen Texteditor mit Dateidialog zu geben (Apps-Auswahl im Elternbereich).
-
-Außerdem entfernt **Flatpak-Apps entfernen** gesperrte App-IDs nicht mehr aus der Sperrliste (der Aufräumschritt läuft als
-`kids` und darf die Einstellungen nicht ändern; er überspringt das Aufräumen, statt abzubrechen). Übrig bleibende IDs sind unwirksam; wird dieselbe App später erneut
-installiert, ist sie weiterhin gesperrt, bis sie im Elternbereich freigegeben wird.
